@@ -1,0 +1,11 @@
+.dart_tool/
+build/
+.flutter-plugins*
+.packages
+pubspec.lock
+android/
+windows/
+test/
+*.iml
+.idea/
+installer/Output/
