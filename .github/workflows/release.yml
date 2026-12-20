@@ -36,6 +36,26 @@ jobs:
           M=android/app/src/main/AndroidManifest.xml
           sed -i '0,/<manifest[^>]*>/s//&\n    <uses-permission android:name="android.permission.INTERNET"\/>/' $M
           sed -i 's/android:label="gitdrop"/android:label="Gitdrop"/' $M
+          # Plugins like file_picker still compile against an old SDK; raise them to 36
+          {
+            cat <<'KTS'
+          subprojects {
+              afterEvaluate {
+                  val ext = extensions.findByName("android")
+                  if (ext != null) {
+                      val getter = ext.javaClass.methods.firstOrNull { it.name == "getCompileSdk" && it.parameterCount == 0 }
+                      val setter = ext.javaClass.methods.firstOrNull { it.name == "setCompileSdk" && it.parameterCount == 1 }
+                      getter?.isAccessible = true
+                      setter?.isAccessible = true
+                      val cur = getter?.invoke(ext) as? Int
+                      if (cur != null && cur < 36) setter?.invoke(ext, 36)
+                  }
+              }
+          }
+          KTS
+            cat android/build.gradle.kts
+          } > android/build.gradle.kts.new
+          mv android/build.gradle.kts.new android/build.gradle.kts
       - run: flutter pub get
       - run: dart run flutter_launcher_icons
       - name: Build APK
@@ -72,7 +92,20 @@ jobs:
           rm -rf test
           sed -i 's/L"gitdrop"/L"Gitdrop"/' windows/runner/main.cpp
       - run: flutter pub get
-      - run: dart run flutter_launcher_icons
+      - name: Generate icons
+        shell: bash
+        run: |
+          cat > icons-windows.yaml <<'EOF'
+          flutter_launcher_icons:
+            android: false
+            ios: false
+            image_path: "assets/icon.png"
+            windows:
+              generate: true
+              image_path: "assets/icon.png"
+              icon_size: 256
+          EOF
+          dart run flutter_launcher_icons -f icons-windows.yaml
       - name: Build Windows
         shell: bash
         run: |
