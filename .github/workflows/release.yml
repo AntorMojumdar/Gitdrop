@@ -1,0 +1,95 @@
+name: Build & Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Generate platform project
+        run: |
+          flutter create --project-name gitdrop --org com.gitdrop --platforms=android .
+          rm -rf test
+          M=android/app/src/main/AndroidManifest.xml
+          sed -i '0,/<manifest[^>]*>/s//&\n    <uses-permission android:name="android.permission.INTERNET"\/>/' $M
+          sed -i 's/android:label="gitdrop"/android:label="Gitdrop"/' $M
+      - run: flutter pub get
+      - run: dart run flutter_launcher_icons
+      - name: Build APK
+        run: |
+          VER="${GITHUB_REF_NAME#v}"
+          if [[ "$GITHUB_REF_TYPE" != "tag" ]]; then VER="1.0.0"; fi
+          flutter build apk --release --build-name="$VER" --build-number="$GITHUB_RUN_NUMBER"
+          cp build/app/outputs/flutter-apk/app-release.apk Gitdrop.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android
+          path: Gitdrop.apk
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Generate platform project
+        shell: bash
+        run: |
+          flutter create --project-name gitdrop --org com.gitdrop --platforms=windows .
+          rm -rf test
+          sed -i 's/L"gitdrop"/L"Gitdrop"/' windows/runner/main.cpp
+      - run: flutter pub get
+      - run: dart run flutter_launcher_icons
+      - name: Build Windows
+        shell: bash
+        run: |
+          VER="${GITHUB_REF_NAME#v}"
+          if [[ "$GITHUB_REF_TYPE" != "tag" ]]; then VER="1.0.0"; fi
+          flutter build windows --release --build-name="$VER" --build-number="$GITHUB_RUN_NUMBER"
+          echo "VER=$VER" >> $GITHUB_ENV
+      - name: Installer (EXE)
+        shell: pwsh
+        run: |
+          choco install innosetup -y --no-progress
+          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" "/DAppVersion=$env:VER" installer\gitdrop.iss
+          Copy-Item installer\Output\Gitdrop-Setup.exe Gitdrop-Setup.exe
+      - name: Portable ZIP
+        shell: pwsh
+        run: Compress-Archive -Path build\windows\x64\runner\Release\* -DestinationPath Gitdrop-Windows-Portable.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: |
+            Gitdrop-Setup.exe
+            Gitdrop-Windows-Portable.zip
+
+  release:
+    needs: [android, windows]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: out/*
+          generate_release_notes: true
