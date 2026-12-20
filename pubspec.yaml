@@ -1,0 +1,35 @@
+name: gitdrop
+description: Drop any zip, ship it to GitHub, watch the workflow run.
+publish_to: "none"
+version: 1.0.0+1
+
+environment:
+  sdk: ">=3.3.0 <4.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  http: ^1.2.2
+  archive: ">=3.6.1 <4.0.0"
+  file_picker: ^8.1.2
+  shared_preferences: ^2.3.2
+  url_launcher: ^6.3.0
+  path: ^1.9.0
+  intl: ^0.19.0
+
+dev_dependencies:
+  flutter_launcher_icons: ^0.14.1
+
+flutter:
+  uses-material-design: true
+
+flutter_launcher_icons:
+  android: true
+  ios: false
+  image_path: "assets/icon.png"
+  adaptive_icon_background: "#4F6BED"
+  adaptive_icon_foreground: "assets/icon_fg.png"
+  windows:
+    generate: true
+    image_path: "assets/icon.png"
+    icon_size: 256
